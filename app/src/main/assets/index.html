@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102a43">
+<meta name="description" content="اسکن بارکد محصولات و ثبت تعداد">
+<link rel="manifest" href="manifest.webmanifest">
+<title>اسکن و شمارش محصولات</title>
+<style>
+:root{color-scheme:light;--navy:#102a43;--blue:#1769aa;--teal:#0f766e;--bg:#f3f6fa;--card:#fff;--line:#dce4ec;--muted:#66788a;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#182b3a;font-family:Tahoma,"Segoe UI",sans-serif;font-size:15px}
+header{background:linear-gradient(135deg,#102a43,#1769aa);color:white;padding:22px 18px 26px;border-radius:0 0 24px 24px}
+header h1{font-size:21px;margin:0 0 7px}header p{margin:0;color:#d9e8f5;font-size:12px;line-height:1.8}
+main{max-width:760px;margin:auto;padding:14px 13px 34px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:15px;margin-bottom:13px;box-shadow:0 4px 16px #16324b0a}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+h2{font-size:16px;margin:0 0 12px}.muted{color:var(--muted);font-size:12px;line-height:1.8}
+button,input{font:inherit}button{border:0;border-radius:11px;padding:12px 14px;cursor:pointer;font-weight:700}
+.primary{background:var(--blue);color:#fff}.success{background:var(--teal);color:white}.light{background:#eaf1f7;color:#173b59}.danger{background:#fff0ee;color:var(--red)}button:disabled{opacity:.45;cursor:not-allowed}
+input{width:100%;border:1px solid #cbd6e0;border-radius:11px;padding:13px;background:#fff;outline:none}
+input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #1769aa18}
+.field{display:grid;gap:6px;flex:1;min-width:120px}.field label{font-size:12px;color:#526477}
+#video{width:100%;max-height:340px;object-fit:cover;background:#091b2b;border-radius:13px;display:none}
+#scannerStatus{margin-top:8px}.pill{font-size:11px;padding:5px 9px;border-radius:20px;background:#eaf1f7;color:#33536e}
+.product{padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.product strong{display:block;font-size:14px;line-height:1.8}.product small{color:var(--muted)}
+.qtybox{display:flex;gap:8px;align-items:center}.qtybox input{max-width:110px;text-align:center;direction:ltr}
+.hidden{display:none!important}.stat{display:flex;gap:12px}.stat div{flex:1;background:#f3f7fa;padding:10px;border-radius:12px}.stat b{font-size:21px;display:block;color:var(--navy)}.stat span{font-size:11px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:right;padding:10px 7px;border-bottom:1px solid var(--line);vertical-align:top}th{color:#53677a;background:#f7f9fb;white-space:nowrap}.tablewrap{overflow:auto}
+.actions{display:flex;gap:7px;flex-wrap:wrap}.actions button{padding:8px 10px;font-size:12px}
+.notice{background:#fff8e6;border:1px solid #f3dfaa;color:#76530b;padding:10px;border-radius:11px;font-size:12px;line-height:1.8}
+#toast{position:fixed;bottom:18px;left:12px;right:12px;max-width:500px;margin:auto;background:#102a43;color:#fff;padding:12px 15px;border-radius:12px;display:none;z-index:10;text-align:center;font-size:13px}
+@media(min-width:600px){main{padding-top:20px}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:13px}.twocol .card{margin-bottom:0}}
+</style>
+</head>
+<body>
+<header><h1>اسکن و شمارش محصولات</h1><p>بارکد را اسکن کنید، محصول را تأیید کنید و تعداد را ثبت کنید. تعداد محصولات تکراری به‌صورت خودکار جمع می‌شود.</p></header>
+<main>
+<section class="card">
+ <div class="row between"><h2>۱. اسکن بارکد</h2><span class="pill" id="catalogCount">در حال بارگذاری فهرست…</span></div>
+ <div class="row"><button class="primary" id="startScan">شروع دوربین و اسکن</button><button class="light" id="stopScan" disabled>توقف دوربین</button></div>
+ <video id="video" playsinline muted></video>
+ <div class="muted" id="scannerStatus">برای استفاده از دوربین، سایت باید با HTTPS باز شده باشد. اگر اسکن دوربین پشتیبانی نشد، بارکد را دستی وارد کنید.</div>
+ <div class="row" style="margin-top:12px"><div class="field"><label for="barcodeInput">ورود دستی بارکد</label><input id="barcodeInput" inputmode="numeric" autocomplete="off" placeholder="بارکد را وارد کنید"></div><button class="success" id="lookupBtn" style="align-self:end">جست‌وجو</button></div>
+</section>
+<section class="card hidden" id="matchesCard">
+ <h2 id="matchesTitle">محصول شناسایی‌شده</h2>
+ <div id="matches"></div>
+</section>
+<section class="card hidden" id="qtyCard">
+ <h2>ثبت تعداد</h2>
+ <div id="chosenProduct" class="muted" style="margin-bottom:10px"></div>
+ <div class="row"><div class="field"><label for="qtyInput">تعداد</label><input id="qtyInput" type="number" min="0.001" step="any" inputmode="decimal" placeholder="مثلاً 2"></div><button class="success" id="addQty" style="align-self:end">ثبت تعداد</button></div>
+ <div class="muted" style="margin-top:8px">اگر این محصول قبلاً ثبت شده باشد، تعداد جدید به مقدار قبلی اضافه می‌شود.</div>
+</section>
+<section class="card hidden" id="newProductCard">
+ <h2>بارکد در فهرست نیست؛ افزودن محصول جدید</h2>
+ <div class="field" style="margin-bottom:9px"><label>بارکد</label><input id="newBarcode" readonly></div>
+ <div class="row" style="margin-bottom:9px"><div class="field"><label for="newCode">کد محصول</label><input id="newCode" placeholder="کد محصول"></div><div class="field"><label for="newUnit">واحد</label><input id="newUnit" value="PC"></div></div>
+ <div class="field" style="margin-bottom:12px"><label for="newName">نام محصول</label><input id="newName" placeholder="نام محصول"></div>
+ <button class="primary" id="saveNewProduct">ذخیره محصول و ورود تعداد</button>
+ <div class="muted" style="margin-top:8px">محصول جدید فقط در همین اپ و دستگاه ذخیره می‌شود و در خروجی اکسل نیز درج خواهد شد.</div>
+</section>
+<section class="card">
+ <div class="row between"><h2>۲. فهرست شمارش</h2><span class="pill" id="lineCount">۰ محصول</span></div>
+ <div class="stat"><div><b id="totalUnits">0</b><span>جمع تعداد</span></div><div><b id="totalLines">0</b><span>ردیف محصول</span></div></div>
+ <div class="tablewrap" style="margin-top:12px">
+ <table><thead><tr><th>کد</th><th>نام محصول</th><th>بارکد</th><th>تعداد</th><th>عملیات</th></tr></thead><tbody id="cartBody"><tr><td colspan="5" class="muted">هنوز محصولی ثبت نشده است.</td></tr></tbody></table>
+ </div>
+ <div class="row" style="margin-top:13px"><button class="success" id="exportBtn" disabled>خروجی اکسل (XLSX)</button><button class="light" id="clearBtn" disabled>پاک‌کردن شمارش</button></div>
+ <div class="muted" style="margin-top:8px">خروجی در یک فایل اکسل جدید ذخیره می‌شود؛ فایل اصلی شما تغییر نمی‌کند.</div>
+</section>
+<section class="card">
+ <h2>جست‌وجوی محصول در فهرست</h2>
+ <input id="productSearch" placeholder="جست‌وجو با کد، نام یا بارکد…">
+ <div id="searchResults" class="muted" style="margin-top:8px">برای جست‌وجو، بخشی از نام یا کد را وارد کنید.</div>
+</section>
+<div class="notice">نکته: فهرست اولیه از فایل اکسل شما خوانده شده است. شمارش و محصولات جدید روی همین دستگاه نگهداری می‌شوند. برای نگهداری دائمی و نصب روی گوشی، پس از بارگذاری این پوشه روی یک وب‌سایت HTTPS می‌توانید اپ را به صفحه اصلی گوشی اضافه کنید.</div>
+</main>
+<div id="toast"></div>
+<script src="catalog.js"></script>
+<script src="app.js"></script>
+</body></html>
