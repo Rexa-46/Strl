@@ -18,7 +18,22 @@ jobs:
         run: |
           sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
       - run: npx cap sync android
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Build APK (retry on network errors)
+        run: |
+          cd android
+          chmod +x gradlew
+          {
+            echo "org.gradle.internal.http.connectionTimeout=180000"
+            echo "org.gradle.internal.http.socketTimeout=180000"
+            echo "org.gradle.internal.repository.max.retries=10"
+            echo "org.gradle.internal.repository.initial.backoff=2000"
+          } >> gradle.properties
+          for i in 1 2 3 4 5; do
+            ./gradlew assembleDebug --no-daemon --refresh-dependencies && exit 0
+            echo "Attempt $i failed, retrying in 30s..."
+            sleep 30
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: barcode-count-apk
