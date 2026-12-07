@@ -155,7 +155,8 @@ $('bClr').onclick=()=>{if(list.length&&confirm('کل لیست پاک شود؟'))
 
 // ---- Scanner: BarcodeDetector + ZXing together, every frame ----
 const FMT=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf'];
-let zr=null;
+let zr=null,HM=null;
+const okCode=c=>/^[0-9A-Za-z]{6,}$/.test(norm(c));
 function hints(){
   const Z=ZXing,h=new Map(),F=Z.BarcodeFormat;
   h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF]);
@@ -165,7 +166,7 @@ function zxTry(cv){
   const Z=ZXing;let src;
   try{src=new Z.HTMLCanvasElementLuminanceSource(cv)}catch(e){return null}
   for(const B of [Z.HybridBinarizer,Z.GlobalHistogramBinarizer]){
-    try{return zr.decode(new Z.BinaryBitmap(new B(src))).getText()}catch(e){}
+    try{const t=zr.decode(new Z.BinaryBitmap(new B(src)),HM).getText();if(okCode(t))return t}catch(e){}
   }
   return null;
 }
@@ -180,14 +181,14 @@ async function startCam(){
   loop=true;say('بارکد را وسط کادر بگیرید…');
   let det=null;
   if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:FMT})}catch(e){}}
-  zr=new ZXing.MultiFormatReader();zr.setHints(hints());
+  zr=new ZXing.MultiFormatReader();HM=hints();
   const cv=document.createElement('canvas'),cx=cv.getContext('2d');
   const tick=async()=>{
     if(!loop) return;
     try{
       if(v.videoWidth>0&&v.readyState>=2){
         let code=null;
-        if(det){try{const r=await det.detect(v);if(r&&r.length)code=r[0].rawValue}catch(e){det=null}}
+        if(det){try{const r=await det.detect(v);if(r&&r.length&&okCode(r[0].rawValue))code=r[0].rawValue}catch(e){det=null}}
         if(!code){
           const W=v.videoWidth,H=v.videoHeight;cv.width=W;cv.height=H;cx.drawImage(v,0,0,W,H);
           code=zxTry(cv);
