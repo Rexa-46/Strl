@@ -77,11 +77,18 @@ td.q input{width:58px;padding:6px;text-align:center}
 </div>
 
 <div class="c">
+  <div class="row"><input id="uName" placeholder="نام کاربر شمارنده">
+    <select id="uWh"><option value="D001">D001 انبار سالم</option><option value="D002">D002 انبار ضایعات</option><option value="D101">D101 انبار ملزومات</option><option value="D102">D102 انبار ترابری</option><option value="D103">D103 انبار تاسیسات</option><option value="D104">D104 انبار مستعمل</option><option value="P120">P120 انبار دارویی</option><option value="AMN">AMN انبار امانی</option></select>
+    <select id="uRd"><option value="1">شمارش اول</option><option value="2">شمارش دوم</option></select></div>
+</div>
+
+<div class="c">
   <div class="row" style="align-items:center"><b>لیست ثبت‌شده</b>
     <button id="bClr" class="s f0">پاک‌کردن</button></div>
   <div class="mut" id="sum" style="margin:6px 0"></div>
   <div style="overflow-x:auto"><table><thead><tr><th>کد</th><th>نام</th><th>PC</th><th>KG</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
   <button id="bFin" class="g" style="width:100%;margin-top:10px">✅ ثبت نهایی و خروجی اکسل</button>
+  <button id="bWeb" style="width:100%;margin-top:8px">📤 انتقال به وب (فایل همگام‌سازی)</button>
 </div>
 </div>
 
@@ -303,6 +310,17 @@ $('bFin').onclick=async()=>{
   const fn='count_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+'.xlsx';
   const u8=new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}));
   await saveFile(fn,u8);say('فایل اکسل ساخته شد: '+fn);
+};
+
+// ---- Sync to web ----
+['uName','uWh','uRd'].forEach(id=>{const e=$(id),v=ld('cfg_'+id,null);if(v!=null)e.value=v;e.onchange=e.oninput=()=>sv('cfg_'+id,e.value)});
+$('bWeb').onclick=async()=>{
+  if(!list.length){say('لیست خالی است');return}
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const data={v:1,id:'m'+Date.now()+Math.random().toString(36).slice(2,6),user:$('uName').value.trim(),wh:$('uWh').value,round:+$('uRd').value,date:d.toISOString(),
+    items:list.map(x=>({code:x.code,barcode:x.b,name:x.name,pc:x.pc,kg:x.kg}))};
+  const fn='sync_'+data.wh+'_r'+data.round+'_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+'.json';
+  await saveFile(fn,new TextEncoder().encode(JSON.stringify(data)));say('فایل انتقال به وب ساخته شد: '+fn);
 };
 baseInfo();render();
 window.addEventListener('load',()=>setTimeout(startCam,300));
