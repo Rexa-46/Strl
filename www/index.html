@@ -76,9 +76,14 @@ td.q input{width:58px;padding:6px;text-align:center}
   </div>
 </div>
 
+<div class="c"><details><summary><b>⚙️ اتصال به سرور (دیتابیس)</b></summary>
+  <div style="margin-top:8px"><input id="sUrl" dir="ltr" placeholder="آدرس سرور  https://..." style="margin-bottom:6px"><input id="sKey" dir="ltr" placeholder="کلید anon" style="margin-bottom:6px">
+  <input id="sMail" dir="ltr" placeholder="ایمیل ورود (همان ایمیل پورتال)" style="margin-bottom:6px"><input id="sPw" type="password" placeholder="رمز عبور" style="margin-bottom:6px">
+  <button id="bPull" class="s" style="width:100%">⬇ دریافت اطلاعات پایه از سرور</button></div></details></div>
+
 <div class="c">
-  <div class="row"><input id="uName" placeholder="نام کاربر شمارنده">
-    <select id="uWh"><option value="D001">D001 انبار سالم</option><option value="D002">D002 انبار ضایعات</option><option value="D101">D101 انبار ملزومات</option><option value="D102">D102 انبار ترابری</option><option value="D103">D103 انبار تاسیسات</option><option value="D104">D104 انبار مستعمل</option><option value="P120">P120 انبار دارویی</option><option value="AMN">AMN انبار امانی</option></select>
+  <div class="row"><input id="uName" list="uList" placeholder="نام کاربر شمارنده"><datalist id="uList"></datalist>
+    <select id="uWh"><option value="D001">D001 انبار سالم</option><option value="D002">D002 انبار ضایعات</option><option value="D101">D101 انبار ملزومات</option><option value="D102">D102 انبار ترابری</option><option value="D103">D103 انبار تاسیسات</option><option value="D104">D104 انبار مستعمل</option><option value="P120">P120 انبار دارویی</option><option value="D099">D099 انبار امانی</option></select>
     <select id="uRd"><option value="1">شمارش اول</option><option value="2">شمارش دوم</option></select></div>
 </div>
 
@@ -88,7 +93,8 @@ td.q input{width:58px;padding:6px;text-align:center}
   <div class="mut" id="sum" style="margin:6px 0"></div>
   <div style="overflow-x:auto"><table><thead><tr><th>کد</th><th>نام</th><th>PC</th><th>KG</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
   <button id="bFin" class="g" style="width:100%;margin-top:10px">✅ ثبت نهایی و خروجی اکسل</button>
-  <button id="bWeb" style="width:100%;margin-top:8px">📤 انتقال به وب (فایل همگام‌سازی)</button>
+  <button id="bSend" style="width:100%;margin-top:8px">☁️ ارسال مستقیم به سرور</button>
+  <button id="bWeb" class="s" style="width:100%;margin-top:8px">📤 فایل همگام‌سازی (آفلاین)</button>
 </div>
 </div>
 
@@ -313,7 +319,7 @@ $('bFin').onclick=async()=>{
 };
 
 // ---- Sync to web ----
-['uName','uWh','uRd'].forEach(id=>{const e=$(id),v=ld('cfg_'+id,null);if(v!=null)e.value=v;e.onchange=e.oninput=()=>sv('cfg_'+id,e.value)});
+['uName','uWh','uRd','sUrl','sKey','sMail','sPw'].forEach(id=>{const e=$(id),v=ld('cfg_'+id,null);if(v!=null)e.value=v;e.onchange=e.oninput=()=>sv('cfg_'+id,e.value)});
 $('bWeb').onclick=async()=>{
   if(!list.length){say('لیست خالی است');return}
   const d=new Date(),p=n=>String(n).padStart(2,'0');
@@ -321,6 +327,42 @@ $('bWeb').onclick=async()=>{
     items:list.map(x=>({code:x.code,barcode:x.b,name:x.name,pc:x.pc,kg:x.kg}))};
   const fn='sync_'+data.wh+'_r'+data.round+'_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+'.json';
   await saveFile(fn,new TextEncoder().encode(JSON.stringify(data)));say('فایل انتقال به وب ساخته شد: '+fn);
+};
+
+// ---- Direct sync with server (Supabase: login + REST) ----
+async function srv(){
+  const url=$('sUrl').value.trim().replace(/\/+$/,''),key=$('sKey').value.trim(),mail=$('sMail').value.trim().toLowerCase();
+  if(!url||!key||!mail||!$('sPw').value) throw new Error('اتصال به سرور را کامل کنید (⚙️)');
+  const r=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:mail,password:$('sPw').value})});
+  const j=await r.json().catch(()=>({}));if(!r.ok) throw new Error(j.error_description||j.msg||('ورود ناموفق '+r.status));
+  return {url,mail,h:{apikey:key,Authorization:'Bearer '+j.access_token,'Content-Type':'application/json'}};
+}
+const netMsg=e=>e.message==='Failed to fetch'?'اتصال به سرور برقرار نشد':e.message;
+$('bPull').onclick=async()=>{
+  say('در حال دریافت…');
+  try{
+    const s=await srv();
+    const r=await fetch(s.url+'/rest/v1/stk_kv?select=key,value&key=in.(prods,whs)',{headers:s.h});if(!r.ok)throw new Error('خطا '+r.status);
+    const rows=await r.json(),m={};rows.forEach(x=>m[x.key]=x.value);
+    const P=m.prods||{},nb={};Object.keys(P).forEach(c=>{if(P[c].bar)nb[P[c].bar]=[c,P[c].name]});
+    const n=Object.keys(nb).length;if(!n){say('محصولی با بارکد در سرور نیست');return}
+    base=nb;binfo={name:'سرور',n};sv('base',base);sv('binfo',binfo);baseInfo();
+    if(Array.isArray(m.whs)&&m.whs.length){const w=$('uWh'),c=w.value;w.textContent='';m.whs.forEach(x=>{const o=document.createElement('option');o.value=x[0];o.textContent=x[0]+' '+x[1];w.append(o)});w.value=c||m.whs[0][0]}
+    say('اطلاعات پایه دریافت شد ✔ ('+n+' محصول)');
+  }catch(e){say('دریافت ناموفق: '+netMsg(e))}
+};
+$('bSend').onclick=async()=>{
+  if(!list.length){say('لیست خالی است');return}
+  if(!$('uName').value.trim()){say('نام کاربر شمارنده را وارد کنید');$('uName').focus();return}
+  say('در حال ارسال…');
+  try{
+    const s=await srv();
+    const row={id:'m'+Date.now()+Math.random().toString(36).slice(2,6),wh:$('uWh').value,round:+$('uRd').value,user_name:$('uName').value.trim(),user_email:s.mail,
+      items:list.map(x=>({code:x.code,barcode:x.b,name:x.name,pc:x.pc,kg:x.kg}))};
+    const r=await fetch(s.url+'/rest/v1/stk_imports',{method:'POST',headers:{...s.h,Prefer:'return=minimal'},body:JSON.stringify(row)});
+    if(!r.ok){let t=await r.text();try{t=JSON.parse(t).message||t}catch(e){}throw new Error(r.status+' '+t)}
+    list=[];sv('list',list);render();say('✔ به سرور ارسال شد و لیست پاک شد');
+  }catch(e){say('ارسال ناموفق — لیست حفظ شد: '+netMsg(e))}
 };
 baseInfo();render();
 window.addEventListener('load',()=>setTimeout(startCam,300));
