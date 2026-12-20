@@ -38,6 +38,19 @@ td.q input{width:58px;padding:6px;text-align:center}
 <div class="w">
 
 <div class="c">
+  <div class="row" style="align-items:center"><b>🔐 ورود به سرور</b><span id="sStat" class="pill f0">وارد نشده</span></div>
+  <div class="row" style="margin-top:8px"><input id="sMail" dir="ltr" placeholder="نام کاربری (مثلاً r.shadfar)" autocomplete="username" autocapitalize="off"><input id="sPw" type="password" placeholder="رمز عبور"></div>
+  <input id="uBr" placeholder="نام شعبه (دستی وارد کنید)" style="margin-top:8px">
+  <button id="bLogin" style="width:100%;margin-top:8px">ورود</button>
+  <button id="bTest" class="s" style="width:100%;margin-top:8px">🔎 تست اتصال</button>
+  <pre id="diag" class="hide" style="white-space:pre-wrap;font-size:12px;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px;margin-top:8px;direction:rtl;text-align:right"></pre>
+  <button id="bPull" class="s" style="width:100%;margin-top:8px">⬇ دریافت اطلاعات پایه از سرور</button>
+  <details style="margin-top:8px"><summary class="mut">پیشرفته: آدرس سرور (معمولاً نیازی به تغییر نیست)</summary>
+  <input id="sUrl" dir="ltr" placeholder="آدرس سرور" style="margin-top:6px"><input id="sKey" dir="ltr" placeholder="کلید publishable" style="margin-top:6px">
+  <button id="bDef" class="s" style="width:100%;margin-top:6px">بازگشت به تنظیمات پیش‌فرض اپ</button></details>
+</div>
+
+<div class="c">
   <div class="vw hide" id="vw"><video id="v" playsinline muted></video></div>
   <button id="bCam" style="width:100%">📷 اسکن بارکد</button>
   <div class="row" style="margin-top:8px">
@@ -76,16 +89,6 @@ td.q input{width:58px;padding:6px;text-align:center}
   </div>
 </div>
 
-<div class="c">
-  <div class="row" style="align-items:center"><b>🔐 حساب کاربری سرور</b><span id="sStat" class="pill f0">وارد نشده</span></div>
-  <div class="row" style="margin-top:8px"><input id="sMail" dir="ltr" placeholder="نام کاربری (مثلاً r.shadfar)" autocomplete="username" autocapitalize="off"><input id="sPw" type="password" placeholder="رمز عبور"></div>
-  <div class="row" style="margin-top:8px"><button id="bLogin">ورود</button><button id="bTest" class="s">🔎 تست اتصال</button></div>
-  <button id="bPull" class="s" style="width:100%;margin-top:8px">⬇ دریافت اطلاعات پایه از سرور</button>
-  <pre id="diag" class="hide" style="white-space:pre-wrap;font-size:12px;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px;margin-top:8px;direction:rtl;text-align:right"></pre>
-  <details style="margin-top:8px"><summary class="mut">پیشرفته: آدرس سرور (معمولاً نیازی به تغییر نیست)</summary>
-  <input id="sUrl" dir="ltr" placeholder="آدرس سرور" style="margin-top:6px"><input id="sKey" dir="ltr" placeholder="کلید publishable" style="margin-top:6px">
-  <button id="bDef" class="s" style="width:100%;margin-top:6px">بازگشت به تنظیمات پیش‌فرض اپ</button></details>
-</div>
 
 <div class="c">
   <div class="row"><input id="uName" list="uList" placeholder="نام کاربر شمارنده"><datalist id="uList"></datalist>
@@ -97,7 +100,7 @@ td.q input{width:58px;padding:6px;text-align:center}
   <div class="row" style="align-items:center"><b>لیست ثبت‌شده</b>
     <button id="bClr" class="s f0">پاک‌کردن</button></div>
   <div class="mut" id="sum" style="margin:6px 0"></div>
-  <div style="overflow-x:auto"><table><thead><tr><th>کد</th><th>نام</th><th>PC</th><th>KG</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>کد</th><th>نام</th><th>PC</th><th>KG</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
   <button id="bFin" class="g" style="width:100%;margin-top:10px">✅ ثبت نهایی و خروجی اکسل</button>
   <button id="bSend" style="width:100%;margin-top:8px">☁️ ارسال مستقیم به سرور</button>
   <button id="bWeb" class="s" style="width:100%;margin-top:8px">📤 فایل همگام‌سازی (آفلاین)</button>
@@ -222,7 +225,7 @@ function render(){
     P+=x.pc;K+=x.kg;
     const tr=document.createElement('tr');
     const t=s=>{const d=document.createElement('td');d.textContent=s;return d};
-    tr.append(t(x.code),t(x.name));
+    tr.append(t(i+1),t(x.code),t(x.name));
     ['pc','kg'].forEach(f=>{
       const q=document.createElement('td');q.className='q';
       const inp=document.createElement('input');inp.value=x[f];inp.inputMode='decimal';
@@ -325,11 +328,11 @@ $('bFin').onclick=async()=>{
 };
 
 // ---- Sync to web ----
-['uName','uWh','uRd','sUrl','sKey','sMail'].forEach(id=>{const e=$(id),v=ld('cfg_'+id,null);if(v!=null)e.value=v;e.onchange=e.oninput=()=>sv('cfg_'+id,e.value)});
+['uName','uWh','uRd','uBr','sUrl','sKey','sMail'].forEach(id=>{const e=$(id),v=ld('cfg_'+id,null);if(v!=null)e.value=v;e.onchange=e.oninput=()=>sv('cfg_'+id,e.value)});
 $('bWeb').onclick=async()=>{
   if(!list.length){say('لیست خالی است');return}
   const d=new Date(),p=n=>String(n).padStart(2,'0');
-  const data={v:1,id:'m'+Date.now()+Math.random().toString(36).slice(2,6),user:$('uName').value.trim(),wh:$('uWh').value,round:+$('uRd').value,date:d.toISOString(),
+  const data={v:1,id:'m'+Date.now()+Math.random().toString(36).slice(2,6),user:$('uName').value.trim(),branch:$('uBr').value.trim(),wh:$('uWh').value,round:+$('uRd').value,date:d.toISOString(),
     items:list.map(x=>({code:x.code,barcode:x.b,name:x.name,pc:x.pc,kg:x.kg}))};
   const fn='sync_'+data.wh+'_r'+data.round+'_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+'.json';
   await saveFile(fn,new TextEncoder().encode(JSON.stringify(data)));say('فایل انتقال به وب ساخته شد: '+fn);
@@ -394,11 +397,12 @@ $('bPull').onclick=async()=>{
 };
 $('bSend').onclick=async()=>{
   if(!list.length){say('لیست خالی است');return}
+  if(!$('uBr').value.trim()){say('نام شعبه را وارد کنید');$('uBr').focus();window.scrollTo(0,0);return}
   if(!$('uName').value.trim()){say('نام کاربر شمارنده را وارد کنید');$('uName').focus();return}
   say('در حال ارسال…');
   try{
     const id='m'+Date.now()+Math.random().toString(36).slice(2,6);
-    await api({op:'upsert',section:SERVER.section,key:'imp:'+id,meta:{},payload:JSON.stringify({wh:$('uWh').value,round:+$('uRd').value,user:$('uName').value.trim(),login:SES?SES.username:'',date:new Date().toISOString(),
+    await api({op:'upsert',section:SERVER.section,key:'imp:'+id,meta:{},payload:JSON.stringify({wh:$('uWh').value,round:+$('uRd').value,user:$('uName').value.trim(),branch:$('uBr').value.trim(),login:SES?SES.username:'',date:new Date().toISOString(),
       items:list.map(x=>({code:x.code,barcode:x.b,name:x.name,pc:x.pc,kg:x.kg}))})});
     list=[];sv('list',list);render();say('✔ به سرور ارسال شد و لیست پاک شد');
   }catch(e){say('ارسال ناموفق — لیست حفظ شد: '+hint(e)+'\n(برای پیدا کردن علت: 🔎 تست اتصال)')}
