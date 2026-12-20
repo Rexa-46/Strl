@@ -76,10 +76,16 @@ td.q input{width:58px;padding:6px;text-align:center}
   </div>
 </div>
 
-<div class="c"><details><summary><b>⚙️ اتصال به سرور (دیتابیس)</b></summary>
-  <div style="margin-top:8px"><input id="sUrl" dir="ltr" placeholder="آدرس سرور  https://..." style="margin-bottom:6px"><input id="sKey" dir="ltr" placeholder="کلید anon" style="margin-bottom:6px">
-  <input id="sMail" dir="ltr" placeholder="ایمیل ورود (همان ایمیل پورتال)" style="margin-bottom:6px"><input id="sPw" type="password" placeholder="رمز عبور" style="margin-bottom:6px">
-  <button id="bPull" class="s" style="width:100%">⬇ دریافت اطلاعات پایه از سرور</button></div></details></div>
+<div class="c">
+  <div class="row" style="align-items:center"><b>🔐 حساب کاربری سرور</b><span id="sStat" class="pill f0">وارد نشده</span></div>
+  <div class="row" style="margin-top:8px"><input id="sMail" dir="ltr" placeholder="نام کاربری (مثلاً r.shadfar)" autocomplete="username" autocapitalize="off"><input id="sPw" type="password" placeholder="رمز عبور"></div>
+  <div class="row" style="margin-top:8px"><button id="bLogin">ورود</button><button id="bTest" class="s">🔎 تست اتصال</button></div>
+  <button id="bPull" class="s" style="width:100%;margin-top:8px">⬇ دریافت اطلاعات پایه از سرور</button>
+  <pre id="diag" class="hide" style="white-space:pre-wrap;font-size:12px;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px;margin-top:8px;direction:rtl;text-align:right"></pre>
+  <details style="margin-top:8px"><summary class="mut">پیشرفته: آدرس سرور (معمولاً نیازی به تغییر نیست)</summary>
+  <input id="sUrl" dir="ltr" placeholder="آدرس سرور" style="margin-top:6px"><input id="sKey" dir="ltr" placeholder="کلید publishable" style="margin-top:6px">
+  <button id="bDef" class="s" style="width:100%;margin-top:6px">بازگشت به تنظیمات پیش‌فرض اپ</button></details>
+</div>
 
 <div class="c">
   <div class="row"><input id="uName" list="uList" placeholder="نام کاربر شمارنده"><datalist id="uList"></datalist>
@@ -319,7 +325,7 @@ $('bFin').onclick=async()=>{
 };
 
 // ---- Sync to web ----
-['uName','uWh','uRd','sUrl','sKey','sMail','sPw'].forEach(id=>{const e=$(id),v=ld('cfg_'+id,null);if(v!=null)e.value=v;e.onchange=e.oninput=()=>sv('cfg_'+id,e.value)});
+['uName','uWh','uRd','sUrl','sKey','sMail'].forEach(id=>{const e=$(id),v=ld('cfg_'+id,null);if(v!=null)e.value=v;e.onchange=e.oninput=()=>sv('cfg_'+id,e.value)});
 $('bWeb').onclick=async()=>{
   if(!list.length){say('لیست خالی است');return}
   const d=new Date(),p=n=>String(n).padStart(2,'0');
@@ -329,41 +335,75 @@ $('bWeb').onclick=async()=>{
   await saveFile(fn,new TextEncoder().encode(JSON.stringify(data)));say('فایل انتقال به وب ساخته شد: '+fn);
 };
 
-// ---- Direct sync with server (Supabase: login + REST) ----
-async function srv(){
-  const url=$('sUrl').value.trim().replace(/\/+$/,''),key=$('sKey').value.trim(),mail=$('sMail').value.trim().toLowerCase();
-  if(!url||!key||!mail||!$('sPw').value) throw new Error('اتصال به سرور را کامل کنید (⚙️)');
-  const r=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:mail,password:$('sPw').value})});
-  const j=await r.json().catch(()=>({}));if(!r.ok) throw new Error(j.error_description||j.msg||('ورود ناموفق '+r.status));
-  return {url,mail,h:{apikey:key,Authorization:'Bearer '+j.access_token,'Content-Type':'application/json'}};
-}
-const netMsg=e=>e.message==='Failed to fetch'?'اتصال به سرور برقرار نشد':e.message;
+// ---- Server connection (portal login: app_login / portal_data_api — same as the web portal) ----
+const SERVER={url:'https://tqbrrrcarxkvoscywjxl.supabase.co',key:'sb_publishable_D1gHj-9fCoeGaBPI4WQ4rw_zELeinxL',section:'stocktake'};
+if(ld('cfg_ver',0)!==3){sv('cfg_sUrl','');sv('cfg_sKey','');sv('srv_ses',null);sv('cfg_ver',3);$('sUrl').value='';$('sKey').value=''}
+const sUrl=()=>($('sUrl').value.trim()||SERVER.url).replace(/\/+$/,''),sKey=()=>$('sKey').value.trim()||SERVER.key;
+$('sUrl').placeholder=SERVER.url;$('sKey').placeholder='پیش‌فرض اپ';
+let SES=ld('srv_ses',null);if(SES&&!SES.token)SES=null;
+$('bDef').onclick=()=>{$('sUrl').value='';$('sKey').value='';sv('cfg_sUrl','');sv('cfg_sKey','');SES=null;sv('srv_ses',null);stat();say('تنظیمات پیش‌فرض برگشت؛ دوباره وارد شوید')};
+function stat(){$('sStat').textContent=SES?('✔ '+(SES.name||SES.username||'متصل')):'وارد نشده';$('sStat').style.background=SES?'#dcfce7':''}
+const netMsg=e=>e.message==='Failed to fetch'?'اتصال به سرور برقرار نشد (اینترنت/فیلتر/آدرس)':e.message;
+const hint=e=>{const m=netMsg(e);
+  if(/restricted|exceed_/i.test(m))return m+'\n← سرویس پروژه در Supabase محدود شده (سقف حجم/پلن)؛ مشکل از اپ نیست.';
+  if(/PGRST202|404|پیدا نشد/.test(m))return 'توابع SQL پورتال روی این سرور نصب نیست (dashboard_setup.sql اجرا نشده).';
+  if(/invalid api key|apikey|JWT/i.test(m))return m+'\n← کلید سرور درست نیست.';
+  return m};
+async function rpc(name,body){
+  const r=await fetch(sUrl()+'/rest/v1/rpc/'+name,{method:'POST',cache:'no-store',headers:{apikey:sKey(),Authorization:'Bearer '+sKey(),'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+  const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
+  if(!r.ok){const e=new Error((j&&(j.message||j.error_description))||('خطای سرور '+r.status+' '+t.slice(0,120)));e.status=r.status;e.code=j&&j.code;throw e}
+  return j}
+async function api(req){if(!SES)throw new Error('ابتدا وارد حساب سرور شوید');
+  try{return await rpc('portal_data_api',{p_token:SES.token,p_req:req})}
+  catch(e){if(/نشست|token|اعتبار/i.test(e.message)){SES=null;sv('srv_ses',null);stat()}throw e}}
+async function login(){
+  const u=$('sMail').value.trim(),p=$('sPw').value;if(!u)throw new Error('نام کاربری را وارد کنید');if(!p)throw new Error('رمز عبور را وارد کنید');
+  const s=await rpc('app_login',{p_username:u,p_password:p});if(!s||!s.token)throw new Error('پاسخ ورود نامعتبر بود');
+  SES=s;sv('srv_ses',SES);$('sPw').value='';stat();return s}
+$('bLogin').onclick=async()=>{say('در حال ورود…');try{await login();say('✔ وارد شدید')}catch(e){say('ورود ناموفق: '+hint(e))}};
+const lvl=me=>me.role==='admin'?'مدیر (کامل)':(me.upload?'ثبت شمارش (می‌تواند ارسال کند)':'فقط مشاهده (ارسال ممکن نیست)');
+// ---- Connection test: shows exactly which step fails ----
+$('bTest').onclick=async()=>{
+  const out=[];const D=$('diag');D.classList.remove('hide');
+  const P=(ok,t,extra)=>{out.push((ok===null?'ℹ️ ':ok?'✅ ':'❌ ')+t+(extra?'\n    '+extra:''));D.textContent=out.join('\n')};
+  P(null,'سرور: '+sUrl().replace(/^https?:\/\//,''));
+  try{await rpc('app_me',{p_token:null});P(true,'۱) اتصال به سرور، کلید و توابع پورتال')}
+  catch(e){P(false,'۱) اتصال به سرور',hint(e)+(e.message==='Failed to fetch'?' — فیلتر/نت‌ملی یا آدرس نادرست.':''));return}
+  try{if($('sPw').value||!SES)await login();P(true,'۲) ورود با «'+(SES.username||$('sMail').value.trim())+'»')}
+  catch(e){P(false,'۲) ورود',hint(e)+(/اشتباه|نامعتبر|invalid/i.test(e.message)?'\n    ← نام کاربری/رمز را دقیقاً مثل ورود پورتال بزنید (حروف کوچک/بزرگ مهم است).':''));return}
+  try{const me=await rpc('app_me',{p_token:SES.token});if(!me)throw new Error('نشست معتبر نیست');
+    P(me.role==='admin'||me.upload?true:false,'۳) سطح دسترسی: '+lvl(me),me.role==='admin'||me.upload?'':'در پورتال برای این کاربر «بارگذاری فایل» را فعال کنید.')}
+  catch(e){P(false,'۳) بررسی کاربر',hint(e));return}
+  try{const r=await api({op:'select',section:SERVER.section,key:'prods',from:0,to:0});P(true,'۴) خواندن از بخش «'+SERVER.section+'»',Array.isArray(r)&&r.length?'اطلاعات پایه محصولات روی سرور هست':'هنوز اطلاعات پایه‌ای روی سرور نیست (از تب انبارگردانی در وب آپلود کنید)')}
+  catch(e){P(false,'۴) خواندن از سرور',hint(e))}
+  try{const key='ping:'+Date.now();await api({op:'upsert',section:SERVER.section,key,payload:'{}',meta:{}});P(true,'۵) نوشتن در سرور');try{await api({op:'delete',section:SERVER.section,key})}catch(e){}}
+  catch(e){P(false,'۵) نوشتن در سرور',hint(e))}
+};
 $('bPull').onclick=async()=>{
   say('در حال دریافت…');
   try{
-    const s=await srv();
-    const r=await fetch(s.url+'/rest/v1/stk_kv?select=key,value&key=in.(prods,whs)',{headers:s.h});if(!r.ok)throw new Error('خطا '+r.status);
-    const rows=await r.json(),m={};rows.forEach(x=>m[x.key]=x.value);
-    const P=m.prods||{},nb={};Object.keys(P).forEach(c=>{if(P[c].bar)nb[P[c].bar]=[c,P[c].name]});
+    const g=async k=>{const r=await api({op:'select',section:SERVER.section,key:k,from:0,to:0});const row=Array.isArray(r)?r[0]:r;if(!row)return null;try{return typeof row.payload==='string'?JSON.parse(row.payload):row.payload}catch(e){return null}};
+    const P=(await g('prods'))||{},W=await g('whs'),nb={};
+    Object.keys(P).forEach(c=>{if(P[c].bar)nb[P[c].bar]=[c,P[c].name]});
     const n=Object.keys(nb).length;if(!n){say('محصولی با بارکد در سرور نیست');return}
     base=nb;binfo={name:'سرور',n};sv('base',base);sv('binfo',binfo);baseInfo();
-    if(Array.isArray(m.whs)&&m.whs.length){const w=$('uWh'),c=w.value;w.textContent='';m.whs.forEach(x=>{const o=document.createElement('option');o.value=x[0];o.textContent=x[0]+' '+x[1];w.append(o)});w.value=c||m.whs[0][0]}
+    if(Array.isArray(W)&&W.length){const w=$('uWh'),c=w.value;w.textContent='';W.forEach(x=>{const o=document.createElement('option');o.value=x[0];o.textContent=x[0]+' '+x[1];w.append(o)});w.value=c||W[0][0]}
     say('اطلاعات پایه دریافت شد ✔ ('+n+' محصول)');
-  }catch(e){say('دریافت ناموفق: '+netMsg(e))}
+  }catch(e){say('دریافت ناموفق: '+hint(e))}
 };
 $('bSend').onclick=async()=>{
   if(!list.length){say('لیست خالی است');return}
   if(!$('uName').value.trim()){say('نام کاربر شمارنده را وارد کنید');$('uName').focus();return}
   say('در حال ارسال…');
   try{
-    const s=await srv();
-    const row={id:'m'+Date.now()+Math.random().toString(36).slice(2,6),wh:$('uWh').value,round:+$('uRd').value,user_name:$('uName').value.trim(),user_email:s.mail,
-      items:list.map(x=>({code:x.code,barcode:x.b,name:x.name,pc:x.pc,kg:x.kg}))};
-    const r=await fetch(s.url+'/rest/v1/stk_imports',{method:'POST',headers:{...s.h,Prefer:'return=minimal'},body:JSON.stringify(row)});
-    if(!r.ok){let t=await r.text();try{t=JSON.parse(t).message||t}catch(e){}throw new Error(r.status+' '+t)}
+    const id='m'+Date.now()+Math.random().toString(36).slice(2,6);
+    await api({op:'upsert',section:SERVER.section,key:'imp:'+id,meta:{},payload:JSON.stringify({wh:$('uWh').value,round:+$('uRd').value,user:$('uName').value.trim(),login:SES?SES.username:'',date:new Date().toISOString(),
+      items:list.map(x=>({code:x.code,barcode:x.b,name:x.name,pc:x.pc,kg:x.kg}))})});
     list=[];sv('list',list);render();say('✔ به سرور ارسال شد و لیست پاک شد');
-  }catch(e){say('ارسال ناموفق — لیست حفظ شد: '+netMsg(e))}
+  }catch(e){say('ارسال ناموفق — لیست حفظ شد: '+hint(e)+'\n(برای پیدا کردن علت: 🔎 تست اتصال)')}
 };
+stat();
 baseInfo();render();
 window.addEventListener('load',()=>setTimeout(startCam,300));
 </script>
